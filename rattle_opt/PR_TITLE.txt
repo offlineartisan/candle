@@ -1,1 +1,0 @@
-cpu: vectorize f64 exp with AVX2+FMA
