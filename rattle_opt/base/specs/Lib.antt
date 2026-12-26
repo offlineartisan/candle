@@ -1,0 +1,3 @@
+-- Re-export `math_f64` binary64 exp specifications without duplication.
+
+pub from Rattle.math_f64.specs use clane_f64, exp64_spec, lane_f64

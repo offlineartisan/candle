@@ -1,0 +1,26 @@
+#![targets("x86_64-linux")]
+
+//! C FFI bridge exposing proved `candle_base` and `candle_opt` binary64 `exp` kernels.
+
+use candle_base::candle_exp_f64_base;
+use candle_opt::candle_exp_f64_opt;
+
+#[unsafe(no_mangle)]
+pub extern "C" fn candle_exp_f64_base_ffi(inp: *const f64, out: *mut f64, n: usize) {
+    if n == 0 {
+        return;
+    }
+    let src = unsafe { core::slice::from_raw_parts(inp, n) };
+    let dst = unsafe { core::slice::from_raw_parts_mut(out, n) };
+    candle_exp_f64_base(src, dst);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn candle_exp_f64_opt_ffi(inp: *const f64, out: *mut f64, n: usize) {
+    if n == 0 {
+        return;
+    }
+    let src = unsafe { core::slice::from_raw_parts(inp, n) };
+    let dst = unsafe { core::slice::from_raw_parts_mut(out, n) };
+    candle_exp_f64_opt(src, dst);
+}

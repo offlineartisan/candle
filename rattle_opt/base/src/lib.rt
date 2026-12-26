@@ -1,0 +1,43 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Standalone proved scalar reference for `candle-core` `Exp::f64_vec`,
+//! delegating to `@rattle_dsp_proofs//math_f64` (`exp_f64_batch_scalar`).
+
+use math_f64::exp_f64_batch_scalar;
+
+pub fn candle_exp_f64_base(inp: &[f64], out: &mut [f64])
+    requires { length inp.now ≡ length out.old }
+    ensures len { length out.new ≡ length out.old }
+    ensures lanes {
+        (k : ℕ) → k < length inp.now →
+            specs.clane_f64 out.new k ≡ specs.exp64_spec (specs.lane_f64 inp.now k)
+    }
+{
+    exp_f64_batch_scalar(inp, out);
+}
+
+#[cfg(test)]
+#[test]
+fn test_candle_exp_f64_base_edges()
+    panics_only_if { ⊤ }
+{
+    let inp = [
+        0.0_f64,
+        -0.0_f64,
+        1.0_f64,
+        -1.0_f64,
+        -746.0_f64,
+        710.0_f64,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    let mut out = [0.0_f64; 8];
+    candle_exp_f64_base(&inp, &mut out);
+    assert!(out[0].to_bits() == 1.0_f64.to_bits());
+    assert!(out[1].to_bits() == 1.0_f64.to_bits());
+    assert!(out[4].to_bits() == 0.0_f64.to_bits());
+    assert!(out[5] == f64::INFINITY);
+    assert!(out[6] == f64::INFINITY);
+    assert!(out[7].to_bits() == 0.0_f64.to_bits());
+}

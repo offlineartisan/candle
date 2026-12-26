@@ -1,0 +1,95 @@
+#![targets("x86_64-linux")]
+#![total]
+
+//! Standalone proved AVX2+FMA `f64x4` batch kernel for `candle-core` `Exp::f64_vec`,
+//! delegating to `@rattle_dsp_proofs//math_f64` (`exp_f64_batch_floor`).
+//! Proved 0-ULP lane-for-lane canonical equality with `candle_base::candle_exp_f64_base`
+//! (`<= 1 ULP` vs IEEE-754 `exp`, 0 monotonicity violations).
+
+use math_f64::exp_f64_batch_floor;
+
+pub fn candle_exp_f64_opt(inp: &[f64], out: &mut [f64])
+    requires { length inp.now ≡ length out.old }
+    ensures len { length out.new ≡ length out.old }
+    ensures lanes {
+        (k : ℕ) → k < length inp.now →
+            specs.clane_f64 out.new k ≡ specs.exp64_spec (specs.lane_f64 inp.now k)
+    }
+{
+    exp_f64_batch_floor(inp, out);
+}
+
+#[cfg(test)]
+fn assert_f64_exact(a: f64, b: f64)
+    panics_only_if { ⊤ }
+{
+    if a.is_nan() {
+        assert!(b.is_nan());
+    } else {
+        assert!(a.to_bits() == b.to_bits());
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn test_candle_exp_f64_opt_matches_base()
+    panics_only_if { ⊤ }
+{
+    // 25 elements: exercises 16-wide main block, 8-wide cleanup, and 1-element scalar tail.
+    let inp = [
+        -700.0_f64,
+        -100.0_f64,
+        -10.5_f64,
+        -1.0_f64,
+        -0.5_f64,
+        -0.0_f64,
+        0.0_f64,
+        0.25_f64,
+        0.5_f64,
+        1.0_f64,
+        2.5_f64,
+        10.0_f64,
+        50.0_f64,
+        100.0_f64,
+        500.0_f64,
+        700.0_f64,
+        -746.0_f64,
+        -700.0001_f64,
+        -1e-16_f64,
+        1e-16_f64,
+        700.0001_f64,
+        710.0_f64,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NAN,
+    ];
+    let mut out_base = [0.0_f64; 25];
+    let mut out_opt = [0.0_f64; 25];
+    candle_base::candle_exp_f64_base(&inp, &mut out_base);
+    candle_exp_f64_opt(&inp, &mut out_opt);
+    assert_f64_exact(out_base[0], out_opt[0]);
+    assert_f64_exact(out_base[1], out_opt[1]);
+    assert_f64_exact(out_base[2], out_opt[2]);
+    assert_f64_exact(out_base[3], out_opt[3]);
+    assert_f64_exact(out_base[4], out_opt[4]);
+    assert_f64_exact(out_base[5], out_opt[5]);
+    assert_f64_exact(out_base[6], out_opt[6]);
+    assert_f64_exact(out_base[7], out_opt[7]);
+    assert_f64_exact(out_base[8], out_opt[8]);
+    assert_f64_exact(out_base[9], out_opt[9]);
+    assert_f64_exact(out_base[10], out_opt[10]);
+    assert_f64_exact(out_base[11], out_opt[11]);
+    assert_f64_exact(out_base[12], out_opt[12]);
+    assert_f64_exact(out_base[13], out_opt[13]);
+    assert_f64_exact(out_base[14], out_opt[14]);
+    assert_f64_exact(out_base[15], out_opt[15]);
+    assert_f64_exact(out_base[16], out_opt[16]);
+    assert_f64_exact(out_base[17], out_opt[17]);
+    assert_f64_exact(out_base[18], out_opt[18]);
+    assert_f64_exact(out_base[19], out_opt[19]);
+    assert_f64_exact(out_base[20], out_opt[20]);
+    assert_f64_exact(out_base[21], out_opt[21]);
+    assert_f64_exact(out_base[22], out_opt[22]);
+    assert_f64_exact(out_base[23], out_opt[23]);
+    assert_f64_exact(out_base[24], out_opt[24]);
+}
